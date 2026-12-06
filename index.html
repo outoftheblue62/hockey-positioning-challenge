@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Toronto Eagles U10A Positioning Challenge</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      overscroll-behavior: none;
+    }
+
+    h1, h2, h3, .title-font {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Prevent mobile scrolling/zooming while dragging puck or players */
+    #rinkCanvas {
+      touch-action: none;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #rinkCanvas:active {
+      cursor: grabbing;
+    }
+
+    @keyframes splashPop {
+      0% { transform: scale(0.76) translateY(14px); opacity: 0; }
+      65% { transform: scale(1.04) translateY(-2px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    @keyframes reelRoll {
+      0% { transform: translateY(-35%); opacity: 0.35; }
+      50% { transform: translateY(35%); opacity: 0.85; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes scorePulse {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes diamondShimmer {
+      0%, 100% {
+        transform: scale(1) rotate(0deg);
+        filter: drop-shadow(0 0 14px rgba(103, 232, 249, 0.8));
+      }
+      50% {
+        transform: scale(1.08) rotate(3deg);
+        filter: drop-shadow(0 0 28px rgba(240, 171, 252, 0.95));
+      }
+    }
+
+    @keyframes sheenSweep {
+      0% { transform: translateX(-140%) skewX(-22deg); }
+      100% { transform: translateX(240%) skewX(-22deg); }
+    }
+
+    .splash-pop {
+      animation: splashPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .reel-roll {
+      animation: reelRoll 0.13s linear infinite;
+    }
+
+    .score-pulse {
+      animation: scorePulse 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .diamond-shimmer {
+      animation: diamondShimmer 2.2s ease-in-out infinite;
+    }
+
+    .diamond-sheen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+      animation: sheenSweep 2.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-slate-900 select-none overflow-x-hidden">
+
+  <!-- Compact Header & Dashboard Controls -->
+  <header class="bg-slate-800/95 border-b border-slate-700 px-2.5 py-1.5 sm:px-5 sm:py-2 shadow-lg">
+    <div class="max-w-4xl mx-auto flex flex-col gap-1.5">
+      <!-- Top Row: Toronto Eagles Emblem + Wrapped Title -->
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <!-- Toronto Eagles Red Eagle Emblem (with automatic fallback) -->
+          <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-200 border-2 border-white shadow-md flex items-center justify-center flex-shrink-0 overflow-hidden">
+            <img
+              id="eaglesLogoImg"
+              src="https://torontoeagles.ca/wp-content/uploads/2023/09/cropped-Toronto-Eagles-Logo-1.png"
+              alt="Toronto Eagles Logo"
+              class="w-full h-full object-contain"
+              onerror="this.classList.add('hidden'); document.getElementById('eaglesLogoSvg').classList.remove('hidden');"
+            />
+            <svg id="eaglesLogoSvg" viewBox="0 0 120 120" class="hidden w-full h-full" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Toronto Eagles Emblem">
+              <circle cx="60" cy="60" r="59" fill="#e5e7eb" />
+              <path d="M53 67 C37 54, 24 35, 19 16 C25 22, 31 29, 35 37 C33 27, 32 19, 33 13 C38 20, 42 28, 45 37 C45 26, 46 18, 48 12 C51 20, 53 30, 54 41 C56 32, 58 26, 60 22 C60 32, 59 43, 56 54 Z"
+                    fill="#ffffff" stroke="#dc2626" stroke-width="2.4" stroke-linejoin="round" />
+              <path d="M67 66 C79 51, 95 40, 111 35 C103 41, 97 46, 92 52 C100 48, 107 46, 113 46 C105 51, 98 55, 91 59 C99 58, 105 58, 110 59 C101 62, 92 64, 83 65 C90 66, 95 68, 99 70 C89 70, 79 69, 70 67 Z"
+                    fill="#ffffff" stroke="#dc2626" stroke-width="2.4" stroke-linejoin="round" />
+              <g fill="#dc2626">
+                <path d="M35 34 L36.6 39.4 L42 41 L36.6 42.6 L35 48 L33.4 42.6 L28 41 L33.4 39.4 Z" />
+                <path d="M37 51 L38.3 55.2 L42.5 56.5 L38.3 57.8 L37 62 L35.7 57.8 L31.5 56.5 L35.7 55.2 Z" />
+                <path d="M87 48 L88.5 52.5 L93 54 L88.5 55.5 L87 60 L85.5 55.5 L81 54 L85.5 52.5 Z" />
+              </g>
+              <path d="M46 72 L37 81 L44 80 L41 87 L49 83 L49 88 L56 80 Z"
+                    fill="#ffffff" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round" />
+              <path d="M51 74 C50 63, 55 52, 63 47 C68 44, 74 45, 78 49 L86 52 L79 56 C80 61, 78 67, 73 72 L64 78 Z"
+                    fill="#ffffff" stroke="#dc2626" stroke-width="2.4" stroke-linejoin="round" />
+              <path d="M67 50 L73 51" stroke="#dc2626" stroke-width="2" stroke-linecap="round" />
+              <circle cx="71" cy="52.5" r="1.6" fill="#dc2626" />
+              <path d="M54 76 L50 83 M58 77 L56 85 M64 77 L64 85 M69 75 L73 82"
+                    stroke="#dc2626" stroke-width="2.4" stroke-linecap="round" />
+              <text x="60" y="96" text-anchor="middle" fill="#dc2626" stroke="#ffffff" stroke-width="2.2" paint-order="stroke"
+                    font-family="'Fredoka', Impact, sans-serif" font-weight="700" font-size="18.5" letter-spacing="0.8">
+                EAGLES
+              </text>
+            </svg>
+          </div>
+
+          <!-- Title Wrapped onto Next Line -->
+          <div class="min-w-0 flex-1">
+            <h1 class="title-font text-sm sm:text-lg font-bold tracking-tight text-white leading-tight break-words">
+              Toronto Eagles U10A
+            </h1>
+            <p class="title-font text-xs sm:text-sm font-semibold text-sky-300 leading-tight break-words">
+              Positioning Challenge
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dedicated Status Row: Medal Badge + Rolling Score Counter + Master Badge -->
+      <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+        <!-- Medal Status Badge -->
+        <div id="medalBadge" class="flex items-center gap-1.5 bg-slate-900/90 border border-slate-600 px-2 py-1 rounded-xl shadow min-w-0 flex-shrink-0">
+          <span id="medalIcon" class="text-base sm:text-lg leading-none flex-shrink-0">🏒</span>
+          <div class="leading-tight min-w-0">
+            <div id="medalTitle" class="text-[10px] sm:text-xs font-extrabold text-slate-200 truncate">No Medal</div>
+            <div id="medalProgress" class="text-[9px] sm:text-[10px] font-semibold text-slate-400 truncate">10 pts → Bronze</div>
+          </div>
+        </div>
+
+        <!-- Rolling Score Counter + Master Badge -->
+        <div id="scoreBadge" class="flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/50 px-2 py-1 rounded-xl shadow min-w-0 flex-shrink-0">
+          <span class="text-amber-300 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider">Pts</span>
+          <div class="flex items-center gap-0.5">
+            <span id="hudReelH" class="w-4 h-5 sm:w-5 sm:h-6 rounded bg-slate-950/90 border border-amber-400/40 text-amber-200 font-black text-xs sm:text-sm flex items-center justify-center">0</span>
+            <span id="hudReelT" class="w-4 h-5 sm:w-5 sm:h-6 rounded bg-slate-950/90 border border-amber-400/40 text-amber-200 font-black text-xs sm:text-sm flex items-center justify-center">0</span>
+            <span id="hudReelO" class="w-4 h-5 sm:w-5 sm:h-6 rounded bg-slate-950/90 border border-amber-400/40 text-amber-200 font-black text-xs sm:text-sm flex items-center justify-center">0</span>
+          </div>
+          <span id="masterBadge" class="hidden px-1.5 py-0.5 rounded bg-fuchsia-500/30 border border-fuchsia-400/50 text-fuchsia-200 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap">
+            ★ Master
+          </span>
+        </div>
+      </div>
+
+      <!-- Control Bar: Defense/Offense, Explore/Quiz, Shaded Surround Area Toggle (OFF by default) -->
+      <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+        <!-- Zone Mode Toggle -->
+        <div class="inline-flex rounded-xl bg-slate-900 p-0.5 border border-slate-700">
+          <button id="btnDefense" onclick="setZoneMode('defense')"
+            class="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-blue-600 text-white shadow">
+            🛡️ Defense
+          </button>
+          <button id="btnOffense" onclick="setZoneMode('offense')"
+            class="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-300 hover:text-white">
+            ⚡ Offense
+          </button>
+        </div>
+
+        <!-- Game Mode Toggle -->
+        <div class="inline-flex rounded-xl bg-slate-900 p-0.5 border border-slate-700">
+          <button id="btnExplore" onclick="setGameMode('explore')"
+            class="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-emerald-600 text-white shadow">
+            🧊 Explore
+          </button>
+          <button id="btnQuiz" onclick="setGameMode('quiz')"
+            class="px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-300 hover:text-white">
+            🎯 Quiz Me!
+          </button>
+        </div>
+
+        <!-- Shaded Surround Area Toggle (OFF by default) -->
+        <label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-900/90 px-2.5 py-1 rounded-xl border border-slate-700">
+          <input type="checkbox" id="toggleZones" onchange="toggleCoverageZones()" class="sr-only peer">
+          <div class="w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all relative peer-checked:bg-sky-500"></div>
+          <span id="zonesToggleLabel" class="text-[11px] sm:text-xs font-semibold text-slate-300">Zones: OFF</span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Ice Rink Canvas Container -->
+  <main class="flex-1 flex flex-col items-center justify-center px-2 py-1.5 sm:px-4 sm:py-2.5 w-full max-w-4xl mx-auto">
+    <div id="canvasWrapper" class="relative w-full aspect-[4/3] max-h-[65vh] sm:max-h-[66vh] bg-slate-800 rounded-2xl p-1 sm:p-1.5 shadow-2xl border-2 border-slate-700">
+      <canvas id="rinkCanvas" class="rounded-xl"></canvas>
+
+      <!-- Try-Again Banner (Stays on current challenge when placed in wrong spot) -->
+      <div id="tryAgainBanner" class="hidden absolute inset-x-3 top-2.5 sm:inset-x-14 bg-amber-950/95 border-2 border-amber-400 rounded-2xl px-3.5 py-2 shadow-2xl backdrop-blur-md flex items-center justify-between gap-2.5 z-10">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl flex-shrink-0">🏒</span>
+          <div>
+            <p class="text-xs sm:text-sm font-extrabold text-amber-300">Not the best position — try again!</p>
+            <p id="tryAgainHint" class="text-[11px] sm:text-xs text-amber-100/90">Drag the highlighted player to a better spot on the ice.</p>
+          </div>
+        </div>
+        <button onclick="dismissTryAgain()" class="text-amber-200 hover:text-white text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-900/70 flex-shrink-0">
+          OK
+        </button>
+      </div>
+
+      <!-- Non-Blocking Animated +1 Point Toast (Auto-fades without requiring any click) -->
+      <div id="pointToast" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 bg-emerald-950/90 border border-emerald-400/70 text-emerald-200 px-3.5 py-1.5 rounded-full shadow-xl flex items-center gap-2 z-10 transition-opacity duration-300">
+        <span class="text-sm">⚡</span>
+        <span id="pointToastText" class="text-xs sm:text-sm font-extrabold tracking-wide">+1 Point! Nice spot!</span>
+      </div>
+
+      <!-- Medal Milestone Splash Screen (Triggered at 10, 25, 50, and 100 Points) -->
+      <div id="medalSplashOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md rounded-xl flex items-center justify-center p-3 sm:p-5 z-30">
+        <div id="medalSplashCard" class="splash-pop relative overflow-hidden w-full max-w-md bg-gradient-to-b from-amber-500/20 via-slate-900/95 to-slate-900 border-2 border-amber-400 rounded-3xl p-4 sm:p-6 shadow-2xl text-center">
+          <div id="medalSplashPill" class="inline-block px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold uppercase tracking-widest mb-2">
+            🏆 Medal Unlocked!
+          </div>
+
+          <!-- Standard Medal Emblem (10, 25, 50 pts) -->
+          <div id="standardMedalEmblem" class="mx-auto my-1.5 w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-800/90 border-2 border-amber-300/60 flex items-center justify-center shadow-lg">
+            <span id="standardMedalEmoji" class="text-5xl sm:text-6xl">🥉</span>
+          </div>
+
+          <!-- Shimmering Diamond Medal Emblem (100 pts) -->
+          <div id="diamondMedalEmblem" class="hidden mx-auto my-1.5 w-22 h-22 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br from-cyan-300/25 via-white/15 to-fuchsia-400/25 border border-cyan-200/70 flex items-center justify-center relative overflow-hidden diamond-sheen diamond-shimmer">
+            <svg viewBox="0 0 96 96" class="w-14 h-14 sm:w-16 sm:h-16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Shimmering Diamond Medal Logo">
+              <defs>
+                <linearGradient id="diamondTopGrad" x1="16" y1="18" x2="80" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#e0f2fe"/>
+                  <stop offset="50%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#bae6fd"/>
+                </linearGradient>
+                <linearGradient id="diamondBodyGrad" x1="24" y1="38" x2="72" y2="82" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="50%" stop-color="#818cf8"/>
+                  <stop offset="100%" stop-color="#e879f9"/>
+                </linearGradient>
+              </defs>
+              <polygon points="28,22 68,22 84,42 48,82 12,42" fill="url(#diamondBodyGrad)" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+              <polygon points="28,22 68,22 84,42 12,42" fill="url(#diamondTopGrad)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+              <polygon points="34,42 62,42 48,82" fill="#e0f2fe" fill-opacity="0.45" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+              <line x1="28" y1="22" x2="34" y2="42" stroke="#ffffff" stroke-width="1.5"/>
+              <line x1="68" y1="22" x2="62" y2="42" stroke="#ffffff" stroke-width="1.5"/>
+              <path d="M16 14L18 19L23 21L18 23L16 28L14 23L9 21L14 19Z" fill="#ffffff"/>
+              <path d="M80 16L81.5 20L85.5 21.5L81.5 23L80 27L78.5 23L74.5 21.5L78.5 20Z" fill="#fde047"/>
+            </svg>
+          </div>
+
+          <h2 id="medalSplashTitle" class="title-font text-2xl sm:text-3xl font-bold text-white mt-1.5">
+            Bronze Medal Earned!
+          </h2>
+          <p id="medalSplashMessage" class="text-xs sm:text-sm text-slate-200 mt-1 leading-relaxed">
+            You hit 10 points! Master Mode is now unlocked with no helper ring.
+          </p>
+
+          <div class="mt-4 flex flex-col sm:flex-row gap-2">
+            <button onclick="continueFromMedalSplash()"
+              class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg transition transform active:scale-95">
+              Continue Challenge ➡️
+            </button>
+            <button onclick="resetScoreAndChallenge()"
+              class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-500 text-white font-bold text-xs sm:text-sm shadow transition transform active:scale-95">
+              Reset Score 🔄
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Coach's Tip & Quick Scenario Controls -->
+  <footer class="bg-slate-800/95 border-t border-slate-700 px-2.5 py-2 sm:px-6 sm:py-3">
+    <div class="max-w-4xl mx-auto flex flex-col gap-2">
+      <!-- Coach's Tip Banner -->
+      <div id="coachBanner" class="bg-sky-950/90 border border-sky-500/40 rounded-xl px-3 py-2 flex items-center gap-2.5 shadow-inner">
+        <span class="text-xl sm:text-2xl flex-shrink-0">📣</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="zoneLabelBadge" class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">
+              Left Corner
+            </span>
+            <span class="text-[11px] text-slate-400 font-semibold">Coach's Tip:</span>
+          </div>
+          <p id="coachTipText" class="text-xs sm:text-sm font-semibold text-white mt-0.5 leading-snug">
+            Drag the black puck anywhere on the ice or tap a scenario button to see how the team shifts!
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Scenario Preset Buttons (Explore Mode) -->
+      <div id="presetControls" class="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+        <button onclick="setPuckPreset('leftCorner')"
+          class="py-1.5 px-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 active:bg-sky-600 text-white font-bold text-[10px] sm:text-xs transition shadow">
+          ↙️ Left Corner
+        </button>
+        <button onclick="setPuckPreset('rightCorner')"
+          class="py-1.5 px-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 active:bg-sky-600 text-white font-bold text-[10px] sm:text-xs transition shadow">
+          ↘️ Right Corner
+        </button>
+        <button onclick="setPuckPreset('behindNet')"
+          class="py-1.5 px-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 active:bg-sky-600 text-white font-bold text-[10px] sm:text-xs transition shadow">
+          🥅 Behind Net
+        </button>
+        <button onclick="setPuckPreset('highSlot')"
+          class="py-1.5 px-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 active:bg-sky-600 text-white font-bold text-[10px] sm:text-xs transition shadow">
+          🎯 High Slot
+        </button>
+        <button onclick="setPuckPreset('leftPoint')"
+          class="py-1.5 px-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 active:bg-sky-600 text-white font-bold text-[10px] sm:text-xs transition shadow">
+          ↖️ Left Point
+        </button>
+        <button onclick="setPuckPreset('rightPoint')"
+          class="py-1.5 px-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 active:bg-sky-600 text-white font-bold text-[10px] sm:text-xs transition shadow">
+          ↗️ Right Point
+        </button>
+        <button onclick="setPuckPreset('breakout')"
+          class="col-span-2 sm:col-span-1 py-1.5 px-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 active:bg-sky-600 text-white font-bold text-[10px] sm:text-xs transition shadow">
+          🚀 Breakout
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * TORONTO EAGLES U10A POSITIONING CHALLENGE
+     * Self-contained single-file HTML5 Canvas positioning game & quiz.
+     *
+     * Orientation convention (normalized y in 0.0..1.0):
+     * - In 'defense' mode:
+     *     y = 0.14 is Blue Line (top), y = 0.86 is Goal Line & Net (bottom).
+     * - In 'offense' mode (flipped lines):
+     *     y = 0.14 is Goal Line & Net (top), y = 0.86 is Blue Line (bottom).
+     *
+     * Tactical coordinates are defined in "defend-bottom" space (defY in 0..1 where 0.14=blue, 0.86=goal)
+     * and mapped to screen y via toScreenY(defY) = (state.zoneMode === 'offense') ? (1 - defY) : defY,
+     * and back via toDefY(screenY). This keeps all zones, nets, creases, faceoff circles, puck presets,
+     * player targets, and quiz drop checks cleanly flipped in Offense mode!
+     */
+
+    const canvas = document.getElementById('rinkCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const MASTER_SCORE_THRESHOLD = 10;
+    const MEDAL_MILESTONES = [10, 25, 50, 100];
+
+    const state = {
+      zoneMode: 'defense',      // 'defense' | 'offense'
+      gameMode: 'explore',      // 'explore' | 'quiz'
+      showZones: false,         // OFF by default, toggleable anytime
+      // Stored in screen-normalized coordinates (x: 0..1 left->right, y: 0..1 top->bottom)
+      puck: { x: 0.16, y: 0.78, isDragging: false },
+      players: [],
+      quiz: {
+        activePlayerId: null,
+        targetX: 0.5,
+        targetY: 0.5,
+        isDraggingPlayer: false,
+        answered: false,
+        splashActive: false,
+        celebratedMilestones: [],
+        score: 0,
+        scenarioName: '',
+        hintText: ''
+      },
+      particles: [],
+      pulsePhase: 0,
+      toastTimer: null
+    };
+
+    const INITIAL_PLAYERS = [
+      { id: 'LW', name: 'Left Wing',     color: '#2563eb', zoneColor: 'rgba(37, 99, 235, 0.20)',  x: 0.25, y: 0.35, targetX: 0.25, targetY: 0.35, zoneRadius: 0.14 },
+      { id: 'C',  name: 'Center',        color: '#0284c7', zoneColor: 'rgba(2, 132, 199, 0.20)',  x: 0.50, y: 0.58, targetX: 0.50, targetY: 0.58, zoneRadius: 0.15 },
+      { id: 'RW', name: 'Right Wing',    color: '#0d9488', zoneColor: 'rgba(13, 148, 136, 0.20)', x: 0.75, y: 0.35, targetX: 0.75, targetY: 0.35, zoneRadius: 0.14 },
+      { id: 'LD', name: 'Left Defense',  color: '#4f46e5', zoneColor: 'rgba(79, 70, 229, 0.20)',  x: 0.36, y: 0.74, targetX: 0.36, targetY: 0.74, zoneRadius: 0.14 },
+      { id: 'RD', name: 'Right Defense', color: '#7c3aed', zoneColor: 'rgba(124, 58, 237, 0.20)', x: 0.64, y: 0.74, targetX: 0.64, targetY: 0.74, zoneRadius: 0.14 }
+    ];
+
+    // Map canonical vertical position (0.14 = blue line, 0.86 = goal line) to screen y
+    function toScreenY(canonicalY) {
+      return state.zoneMode === 'offense' ? (1 - canonicalY) : canonicalY;
+    }
+
+    // Map screen y back to canonical vertical position (0.14 = blue line, 0.86 = goal line)
+    function toCanonicalY(screenY) {
+      return state.zoneMode === 'offense' ? (1 - screenY) : screenY;
+    }
+
+    function isMasterQuizMode() {
+      return state.quiz.score >= MASTER_SCORE_THRESHOLD;
+    }
+
+    function getAwardTier(score) {
+      if (score >= 100) {
+        return {
+          name: 'Diamond',
+          icon: '💎',
+          progress: '100+ pts Max!',
+          badgeClass: 'bg-cyan-950/90 border-cyan-300',
+          titleClass: 'text-cyan-200'
+        };
+      }
+      if (score >= 50) {
+        return {
+          name: 'Gold',
+          icon: '🥇',
+          progress: `${100 - score} pts → Diamond`,
+          badgeClass: 'bg-amber-950/90 border-amber-400',
+          titleClass: 'text-amber-300'
+        };
+      }
+      if (score >= 25) {
+        return {
+          name: 'Silver',
+          icon: '🥈',
+          progress: `${50 - score} pts → Gold`,
+          badgeClass: 'bg-slate-800/95 border-slate-300',
+          titleClass: 'text-slate-100'
+        };
+      }
+      if (score >= 10) {
+        return {
+          name: 'Bronze',
+          icon: '🥉',
+          progress: `${25 - score} pts → Silver`,
+          badgeClass: 'bg-orange-950/90 border-orange-400',
+          titleClass: 'text-orange-300'
+        };
+      }
+      return {
+        name: 'No Medal',
+        icon: '🏒',
+        progress: `${10 - score} pts → Bronze`,
+        badgeClass: 'bg-slate-900/90 border-slate-600',
+        titleClass: 'text-slate-200'
+      };
+    }
+
+    function setHudReelsStatic(score) {
+      const str = String(Math.max(0, Math.min(999, score))).padStart(3, '0');
+      document.getElementById('hudReelH').textContent = str[0];
+      document.getElementById('hudReelT').textContent = str[1];
+      document.getElementById('hudReelO').textContent = str[2];
+    }
+
+    function animateHudScoreIncrease(prevScore, newScore) {
+      const badge = document.getElementById('scoreBadge');
+      badge.classList.remove('score-pulse');
+      void badge.offsetWidth;
+      badge.classList.add('score-pulse');
+
+      const hEl = document.getElementById('hudReelH');
+      const tEl = document.getElementById('hudReelT');
+      const oEl = document.getElementById('hudReelO');
+      const finalStr = String(Math.max(0, Math.min(999, newScore))).padStart(3, '0');
+      const prevStr = String(Math.max(0, Math.min(999, prevScore))).padStart(3, '0');
+
+      const rollingEls = [];
+      if (hEl.textContent !== finalStr[0] || prevStr[0] !== finalStr[0]) rollingEls.push(hEl);
+      if (tEl.textContent !== finalStr[1] || prevStr[1] !== finalStr[1]) rollingEls.push(tEl);
+      rollingEls.push(oEl);
+
+      rollingEls.forEach(el => el.classList.add('reel-roll'));
+
+      let step = 0;
+      const totalSteps = 8;
+      const timer = setInterval(() => {
+        step += 1;
+        if (step < totalSteps) {
+          if (rollingEls.includes(hEl)) hEl.textContent = String(Math.floor(Math.random() * 10));
+          if (rollingEls.includes(tEl)) tEl.textContent = String(Math.floor(Math.random() * 10));
+          oEl.textContent = String(Math.floor(Math.random() * 10));
+        } else {
+          clearInterval(timer);
+          rollingEls.forEach(el => el.classList.remove('reel-roll'));
+          setHudReelsStatic(newScore);
+        }
+      }, 45);
+    }
+
+    function updateDashboardMedalAndMaster() {
+      const score = state.quiz.score;
+      const masterBadge = document.getElementById('masterBadge');
+      if (isMasterQuizMode()) {
+        masterBadge.classList.remove('hidden');
+        masterBadge.classList.add('inline-block');
+      } else {
+        masterBadge.classList.add('hidden');
+        masterBadge.classList.remove('inline-block');
+      }
+
+      const tier = getAwardTier(score);
+      const medalBadge = document.getElementById('medalBadge');
+      const medalIcon = document.getElementById('medalIcon');
+      const medalTitle = document.getElementById('medalTitle');
+      const medalProgress = document.getElementById('medalProgress');
+
+      medalBadge.className = `flex items-center gap-1.5 border px-2 py-1 rounded-xl shadow transition-colors ${tier.badgeClass}`;
+      medalIcon.textContent = tier.icon;
+      medalTitle.textContent = tier.name;
+      medalTitle.className = `text-[10px] sm:text-xs font-extrabold leading-tight ${tier.titleClass}`;
+      medalProgress.textContent = tier.progress;
+    }
+
+    function initPlayers() {
+      state.players = INITIAL_PLAYERS.map(p => ({ ...p }));
+      state.showZones = false;
+      document.getElementById('toggleZones').checked = false;
+      updateZonesToggleLabel();
+      setHudReelsStatic(state.quiz.score);
+      updateDashboardMedalAndMaster();
+      updateTacticalPositions();
+    }
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvasWrapper');
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, rect.width * dpr);
+      canvas.height = Math.max(1, rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    function toPx(nx, ny) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      return { x: nx * w, y: ny * h, w, h };
+    }
+
+    function toNorm(px, py) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      return {
+        x: Math.max(0.06, Math.min(0.94, px / w)),
+        y: Math.max(0.07, Math.min(0.93, py / h))
+      };
+    }
+
+    // Classify puck zone in canonical orientation (0.14 = blue line, 0.86 = goal line)
+    function getPuckZone(px, canonicalPy) {
+      if (canonicalPy > 0.85) return 'behindNet';
+      if (canonicalPy < 0.34) {
+        if (px < 0.38) return 'leftPoint';
+        if (px > 0.62) return 'rightPoint';
+        return 'highPoint';
+      }
+      if (canonicalPy >= 0.34 && canonicalPy <= 0.60 && px >= 0.34 && px <= 0.66) {
+        return 'highSlot';
+      }
+      if (canonicalPy > 0.60 && px >= 0.38 && px <= 0.62) {
+        return 'netFront';
+      }
+      if (px < 0.5) return 'leftCorner';
+      return 'rightCorner';
+    }
+
+    function setPlayerCanonicalTarget(player, x, canonicalY) {
+      player.targetX = x;
+      player.targetY = toScreenY(canonicalY);
+    }
+
+    function updateTacticalPositions() {
+      const px = state.puck.x;
+      const py = toCanonicalY(state.puck.y);
+      const zone = getPuckZone(px, py);
+
+      const getP = (id) => state.players.find(p => p.id === id);
+      const lw = getP('LW'), c = getP('C'), rw = getP('RW'), ld = getP('LD'), rd = getP('RD');
+
+      let zoneTitle = '';
+      let coachTip = '';
+
+      if (state.zoneMode === 'defense') {
+        if (zone === 'leftCorner') {
+          zoneTitle = 'Left Corner';
+          coachTip = 'LD pressures the puck! C supports low, RD guards the net front, and RW protects the middle slot!';
+          setPlayerCanonicalTarget(ld, Math.max(0.12, px + 0.04), Math.min(0.82, py - 0.03));
+          setPlayerCanonicalTarget(c,  0.31, 0.72);
+          setPlayerCanonicalTarget(rd, 0.48, 0.77);
+          setPlayerCanonicalTarget(lw, 0.24, 0.34);
+          setPlayerCanonicalTarget(rw, 0.53, 0.55);
+        } else if (zone === 'rightCorner') {
+          zoneTitle = 'Right Corner';
+          coachTip = 'RD pressures the puck! C supports low, LD guards the front of the net, and LW protects the middle slot!';
+          setPlayerCanonicalTarget(rd, Math.min(0.88, px - 0.04), Math.min(0.82, py - 0.03));
+          setPlayerCanonicalTarget(c,  0.69, 0.72);
+          setPlayerCanonicalTarget(ld, 0.52, 0.77);
+          setPlayerCanonicalTarget(rw, 0.76, 0.34);
+          setPlayerCanonicalTarget(lw, 0.47, 0.55);
+        } else if (zone === 'behindNet') {
+          zoneTitle = 'Behind Net';
+          coachTip = 'Strong-side D pressures behind the net while C guards the front! Wingers collapse down to protect the slot.';
+          if (px < 0.5) {
+            setPlayerCanonicalTarget(ld, Math.max(0.32, px), 0.85);
+            setPlayerCanonicalTarget(rd, 0.57, 0.79);
+          } else {
+            setPlayerCanonicalTarget(rd, Math.min(0.68, px), 0.85);
+            setPlayerCanonicalTarget(ld, 0.43, 0.79);
+          }
+          setPlayerCanonicalTarget(c,  0.50, 0.71);
+          setPlayerCanonicalTarget(lw, 0.34, 0.54);
+          setPlayerCanonicalTarget(rw, 0.66, 0.54);
+        } else if (zone === 'leftPoint') {
+          zoneTitle = 'Left Point';
+          coachTip = 'LW skates out to block the point shot! C & RW protect the middle lanes while LD & RD clear the net front.';
+          setPlayerCanonicalTarget(lw, Math.max(0.18, px + 0.03), Math.min(0.28, py + 0.08));
+          setPlayerCanonicalTarget(c,  0.43, 0.48);
+          setPlayerCanonicalTarget(rw, 0.58, 0.46);
+          setPlayerCanonicalTarget(ld, 0.42, 0.74);
+          setPlayerCanonicalTarget(rd, 0.56, 0.76);
+        } else if (zone === 'rightPoint') {
+          zoneTitle = 'Right Point';
+          coachTip = 'RW pressures the point shooter! C & LW close shooting lanes in the slot while LD & RD guard the crease.';
+          setPlayerCanonicalTarget(rw, Math.min(0.82, px - 0.03), Math.min(0.28, py + 0.08));
+          setPlayerCanonicalTarget(c,  0.57, 0.48);
+          setPlayerCanonicalTarget(lw, 0.42, 0.46);
+          setPlayerCanonicalTarget(ld, 0.44, 0.76);
+          setPlayerCanonicalTarget(rd, 0.58, 0.74);
+        } else if (zone === 'highPoint') {
+          zoneTitle = 'Center Point';
+          coachTip = 'Center pressures up high! Wingers guard the boards and Defensemen box out in front of the net.';
+          setPlayerCanonicalTarget(c,  px, Math.min(0.32, py + 0.09));
+          setPlayerCanonicalTarget(lw, 0.28, 0.42);
+          setPlayerCanonicalTarget(rw, 0.72, 0.42);
+          setPlayerCanonicalTarget(ld, 0.43, 0.75);
+          setPlayerCanonicalTarget(rd, 0.57, 0.75);
+        } else {
+          zoneTitle = zone === 'netFront' ? 'Net Front' : 'High Slot';
+          coachTip = 'Collapse the middle! C and Defensemen close shooting lanes while wingers cover danger spots.';
+          setPlayerCanonicalTarget(c,  px, Math.max(0.45, py - 0.06));
+          setPlayerCanonicalTarget(ld, 0.41, 0.73);
+          setPlayerCanonicalTarget(rd, 0.59, 0.73);
+          setPlayerCanonicalTarget(lw, 0.33, 0.50);
+          setPlayerCanonicalTarget(rw, 0.67, 0.50);
+        }
+      } else {
+        // Offensive mode: Goal line is at top (screen y ~ 0.14), Blue line is at bottom (screen y ~ 0.86)
+        if (zone === 'leftCorner' || zone === 'behindNet') {
+          zoneTitle = zone === 'behindNet' ? 'Offense: Behind Net' : 'Offense: Left Corner';
+          coachTip = 'LW works the puck low near the top net, C finds open ice in the slot, and RW crashes the net!';
+          setPlayerCanonicalTarget(lw, Math.max(0.12, px), Math.min(0.84, py));
+          setPlayerCanonicalTarget(c,  0.38, 0.60);
+          setPlayerCanonicalTarget(rw, 0.56, 0.75);
+          setPlayerCanonicalTarget(ld, 0.22, 0.20);
+          setPlayerCanonicalTarget(rd, 0.56, 0.19);
+        } else if (zone === 'rightCorner') {
+          zoneTitle = 'Offense: Right Corner';
+          coachTip = 'RW cycles low near the net, C opens up in the slot, and LW drives the net for rebounds!';
+          setPlayerCanonicalTarget(rw, Math.min(0.88, px), Math.min(0.84, py));
+          setPlayerCanonicalTarget(c,  0.62, 0.60);
+          setPlayerCanonicalTarget(lw, 0.44, 0.75);
+          setPlayerCanonicalTarget(rd, 0.78, 0.20);
+          setPlayerCanonicalTarget(ld, 0.44, 0.19);
+        } else if (zone === 'leftPoint' || zone === 'highPoint') {
+          zoneTitle = 'Offense: Left Point';
+          coachTip = 'LD holds the blue line at the bottom! LW opens on the wall while C & RW screen for tips and rebounds.';
+          setPlayerCanonicalTarget(ld, Math.max(0.18, px), 0.19);
+          setPlayerCanonicalTarget(rd, 0.68, 0.20);
+          setPlayerCanonicalTarget(lw, 0.16, 0.52);
+          setPlayerCanonicalTarget(c,  0.46, 0.74);
+          setPlayerCanonicalTarget(rw, 0.58, 0.64);
+        } else if (zone === 'rightPoint') {
+          zoneTitle = 'Offense: Right Point';
+          coachTip = 'RD holds the blue line at the bottom! RW gets open on the boards while C & LW crash the net.';
+          setPlayerCanonicalTarget(rd, Math.min(0.82, px), 0.19);
+          setPlayerCanonicalTarget(ld, 0.32, 0.20);
+          setPlayerCanonicalTarget(rw, 0.84, 0.52);
+          setPlayerCanonicalTarget(c,  0.54, 0.74);
+          setPlayerCanonicalTarget(lw, 0.42, 0.64);
+        } else {
+          zoneTitle = 'Offense: High Slot';
+          coachTip = 'Look to shoot from the slot toward the top net while LW and RW crash for rebounds!';
+          setPlayerCanonicalTarget(c,  px, py);
+          setPlayerCanonicalTarget(lw, 0.36, 0.74);
+          setPlayerCanonicalTarget(rw, 0.64, 0.74);
+          setPlayerCanonicalTarget(ld, 0.26, 0.20);
+          setPlayerCanonicalTarget(rd, 0.74, 0.20);
+        }
+      }
+
+      if (state.gameMode === 'explore') {
+        document.getElementById('zoneLabelBadge').textContent = zoneTitle;
+        document.getElementById('coachTipText').textContent = coachTip;
+      }
+    }
+
+    function setZoneMode(mode) {
+      const prevMode = state.zoneMode;
+      state.zoneMode = mode;
+
+      const btnDef = document.getElementById('btnDefense');
+      const btnOff = document.getElementById('btnOffense');
+
+      if (mode === 'defense') {
+        btnDef.className = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-blue-600 text-white shadow';
+        btnOff.className = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-300 hover:text-white';
+      } else {
+        btnOff.className = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-rose-600 text-white shadow';
+        btnDef.className = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-300 hover:text-white';
+      }
+
+      if (prevMode !== mode) {
+        // Flip existing screen y coordinates so ice entities stay aligned with the flipped lines
+        state.puck.y = 1 - state.puck.y;
+        state.players.forEach(p => {
+          p.y = 1 - p.y;
+          p.targetY = 1 - p.targetY;
+        });
+      }
+
+      if (state.gameMode === 'quiz') {
+        nextQuizChallenge();
+      } else {
+        updateTacticalPositions();
+      }
+    }
+
+    function setGameMode(mode) {
+      state.gameMode = mode;
+      const btnExp = document.getElementById('btnExplore');
+      const btnQuiz = document.getElementById('btnQuiz');
+      const presetControls = document.getElementById('presetControls');
+
+      if (mode === 'explore') {
+        btnExp.className = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-emerald-600 text-white shadow';
+        btnQuiz.className = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-300 hover:text-white';
+        presetControls.classList.remove('hidden');
+        presetControls.classList.add('grid');
+        dismissTryAgain();
+        hideMedalSplash();
+        state.quiz.activePlayerId = null;
+        state.quiz.splashActive = false;
+        updateTacticalPositions();
+      } else {
+        btnQuiz.className = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-amber-500 text-slate-950 shadow';
+        btnExp.className = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-300 hover:text-white';
+        presetControls.classList.add('hidden');
+        presetControls.classList.remove('grid');
+        dismissTryAgain();
+        hideMedalSplash();
+        state.quiz.splashActive = false;
+        updateDashboardMedalAndMaster();
+        nextQuizChallenge();
+      }
+    }
+
+    function updateZonesToggleLabel() {
+      const label = document.getElementById('zonesToggleLabel');
+      label.textContent = state.showZones ? 'Zones: ON' : 'Zones: OFF';
+      label.className = state.showZones
+        ? 'text-[11px] sm:text-xs font-bold text-sky-300'
+        : 'text-[11px] sm:text-xs font-semibold text-slate-300';
+    }
+
+    function toggleCoverageZones() {
+      state.showZones = document.getElementById('toggleZones').checked;
+      updateZonesToggleLabel();
+    }
+
+    function setPuckPreset(preset) {
+      if (state.gameMode !== 'explore') return;
+      // Canonical coordinates (0.14 = blue line, 0.86 = goal line) mapped to screen y
+      const presets = {
+        leftCorner:  { x: 0.14, cy: 0.79 },
+        rightCorner: { x: 0.86, cy: 0.79 },
+        behindNet:   { x: 0.42, cy: 0.90 },
+        highSlot:    { x: 0.50, cy: 0.48 },
+        leftPoint:   { x: 0.20, cy: 0.20 },
+        rightPoint:  { x: 0.80, cy: 0.20 },
+        breakout:    { x: 0.22, cy: 0.68 }
+      };
+      if (presets[preset]) {
+        state.puck.x = presets[preset].x;
+        state.puck.y = toScreenY(presets[preset].cy);
+        updateTacticalPositions();
+      }
+    }
+
+    const QUIZ_SCENARIOS = [
+      { mode: 'defense', puck: { x: 0.14, cy: 0.79 }, player: 'RW', title: 'Puck in Left Corner!', hint: 'Weak-side winger: protect the middle slot!' },
+      { mode: 'defense', puck: { x: 0.14, cy: 0.79 }, player: 'LD', title: 'Puck in Left Corner!', hint: 'Strong-side defenseman: pressure the corner!' },
+      { mode: 'defense', puck: { x: 0.86, cy: 0.79 }, player: 'LD', title: 'Puck in Right Corner!', hint: 'Weak-side defenseman: guard the front of the net!' },
+      { mode: 'defense', puck: { x: 0.80, cy: 0.20 }, player: 'RW', title: 'Puck at Right Point!', hint: 'Strong-side winger: skate up to block the point shot!' },
+      { mode: 'defense', puck: { x: 0.44, cy: 0.90 }, player: 'C',  title: 'Puck Behind the Net!', hint: 'Center: protect the low slot right in front!' },
+      { mode: 'defense', puck: { x: 0.20, cy: 0.20 }, player: 'LW', title: 'Puck at Left Point!', hint: 'Strong-side winger: pressure the left point!' },
+      { mode: 'offense', puck: { x: 0.14, cy: 0.80 }, player: 'C',  title: 'Offense: Puck in Left Corner!', hint: 'Center: find open ice in the middle slot!' },
+      { mode: 'offense', puck: { x: 0.14, cy: 0.80 }, player: 'RW', title: 'Offense: Puck in Left Corner!', hint: 'Weak-side winger: crash the net for rebounds!' },
+      { mode: 'offense', puck: { x: 0.80, cy: 0.20 }, player: 'LW', title: 'Offense: Shot from Right Point!', hint: 'Winger: screen the goalie in front of the crease!' },
+      { mode: 'offense', puck: { x: 0.20, cy: 0.20 }, player: 'LD', title: 'Offense: Puck at Left Point!', hint: 'Defenseman: hold the blue line!' }
+    ];
+
+    function nextQuizChallenge() {
+      dismissTryAgain();
+      hideMedalSplash();
+      state.quiz.splashActive = false;
+
+      const matching = QUIZ_SCENARIOS.filter(s => s.mode === state.zoneMode);
+      const scenario = matching[Math.floor(Math.random() * matching.length)];
+
+      state.puck.x = scenario.puck.x;
+      state.puck.y = toScreenY(scenario.puck.cy);
+      updateTacticalPositions();
+
+      const targetPlayer = state.players.find(p => p.id === scenario.player);
+      state.quiz.activePlayerId = scenario.player;
+      state.quiz.targetX = targetPlayer.targetX;
+      state.quiz.targetY = targetPlayer.targetY;
+      state.quiz.answered = false;
+      state.quiz.isDraggingPlayer = false;
+      state.quiz.scenarioName = scenario.title;
+      state.quiz.hintText = scenario.hint;
+
+      // Place quizzed player near the blue line to drag
+      const startScreenY = toScreenY(0.11);
+      targetPlayer.x = 0.50;
+      targetPlayer.y = startScreenY;
+      targetPlayer.targetX = 0.50;
+      targetPlayer.targetY = startScreenY;
+
+      const masterActive = isMasterQuizMode();
+      document.getElementById('zoneLabelBadge').textContent = masterActive ? 'MASTER QUIZ' : 'QUIZ CHALLENGE';
+      document.getElementById('coachTipText').textContent = masterActive
+        ? `${scenario.title} Master Mode (10+ pts): No helper ring — place ${targetPlayer.id} (${targetPlayer.name}) anywhere!`
+        : `${scenario.title} Drag ${targetPlayer.id} (${targetPlayer.name}) into position!`;
+    }
+
+    function dismissTryAgain() {
+      document.getElementById('tryAgainBanner').classList.add('hidden');
+    }
+
+    function hideMedalSplash() {
+      document.getElementById('medalSplashOverlay').classList.add('hidden');
+    }
+
+    function showMedalSplash(milestone) {
+      state.quiz.splashActive = true;
+
+      const card = document.getElementById('medalSplashCard');
+      const pill = document.getElementById('medalSplashPill');
+      const stdEmblem = document.getElementById('standardMedalEmblem');
+      const stdEmoji = document.getElementById('standardMedalEmoji');
+      const diamondEmblem = document.getElementById('diamondMedalEmblem');
+      const title = document.getElementById('medalSplashTitle');
+      const msg = document.getElementById('medalSplashMessage');
+
+      stdEmblem.classList.add('hidden');
+      diamondEmblem.classList.add('hidden');
+
+      if (milestone === 100) {
+        card.className = 'splash-pop relative overflow-hidden w-full max-w-md bg-gradient-to-b from-cyan-500/25 via-slate-900/95 to-fuchsia-950/90 border-2 border-cyan-300 rounded-3xl p-4 sm:p-6 shadow-2xl text-center';
+        pill.className = 'inline-block px-3 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-300/50 text-cyan-200 text-[11px] font-extrabold uppercase tracking-widest mb-2';
+        pill.textContent = '💎 100 Points — Diamond Medal!';
+        diamondEmblem.classList.remove('hidden');
+        diamondEmblem.classList.add('flex');
+        title.textContent = 'Congratulations, Eagle!';
+        msg.textContent = 'You reached 100 points and earned the Diamond Medal! Amazing U10A positioning!';
+      } else if (milestone === 50) {
+        card.className = 'splash-pop relative overflow-hidden w-full max-w-md bg-gradient-to-b from-amber-500/25 via-slate-900/95 to-slate-900 border-2 border-amber-400 rounded-3xl p-4 sm:p-6 shadow-2xl text-center';
+        pill.className = 'inline-block px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold uppercase tracking-widest mb-2';
+        pill.textContent = '🥇 50 Points — Gold Medal!';
+        stdEmoji.textContent = '🥇';
+        stdEmblem.classList.remove('hidden');
+        stdEmblem.classList.add('flex');
+        title.textContent = 'Gold Medal Unlocked!';
+        msg.textContent = '50 points! You are reading the ice like a true U10A Eagle. Next stop: 100 pts for Diamond!';
+      } else if (milestone === 25) {
+        card.className = 'splash-pop relative overflow-hidden w-full max-w-md bg-gradient-to-b from-slate-400/20 via-slate-900/95 to-slate-900 border-2 border-slate-300 rounded-3xl p-4 sm:p-6 shadow-2xl text-center';
+        pill.className = 'inline-block px-3 py-0.5 rounded-full bg-slate-300/20 border border-slate-200/50 text-slate-200 text-[11px] font-extrabold uppercase tracking-widest mb-2';
+        pill.textContent = '🥈 25 Points — Silver Medal!';
+        stdEmoji.textContent = '🥈';
+        stdEmblem.classList.remove('hidden');
+        stdEmblem.classList.add('flex');
+        title.textContent = 'Silver Medal Unlocked!';
+        msg.textContent = '25 points in the books! Keep sharp positioning to reach Gold at 50 points.';
+      } else {
+        card.className = 'splash-pop relative overflow-hidden w-full max-w-md bg-gradient-to-b from-orange-500/25 via-slate-900/95 to-slate-900 border-2 border-orange-400 rounded-3xl p-4 sm:p-6 shadow-2xl text-center';
+        pill.className = 'inline-block px-3 py-0.5 rounded-full bg-orange-400/20 border border-orange-300/50 text-orange-200 text-[11px] font-extrabold uppercase tracking-widest mb-2';
+        pill.textContent = '🥉 10 Points — Bronze Medal & Master Mode!';
+        stdEmoji.textContent = '🥉';
+        stdEmblem.classList.remove('hidden');
+        stdEmblem.classList.add('flex');
+        title.textContent = 'Bronze Medal Unlocked!';
+        msg.textContent = '10 points! You earned the Bronze Medal and unlocked Master Mode (no helper ring!).';
+      }
+
+      card.classList.remove('splash-pop');
+      void card.offsetWidth;
+      card.classList.add('splash-pop');
+
+      document.getElementById('medalSplashOverlay').classList.remove('hidden');
+    }
+
+    function continueFromMedalSplash() {
+      hideMedalSplash();
+      state.quiz.splashActive = false;
+      if (state.gameMode === 'quiz') {
+        nextQuizChallenge();
+      }
+    }
+
+    function resetScoreAndChallenge() {
+      state.quiz.score = 0;
+      state.quiz.celebratedMilestones = [];
+      setHudReelsStatic(0);
+      updateDashboardMedalAndMaster();
+      hideMedalSplash();
+      state.quiz.splashActive = false;
+      if (state.gameMode === 'quiz') {
+        nextQuizChallenge();
+      }
+    }
+
+    function showNonBlockingPointToast(score) {
+      const toast = document.getElementById('pointToast');
+      const textEl = document.getElementById('pointToastText');
+      textEl.textContent = `+1 Point! Score: ${score}`;
+      toast.classList.remove('hidden');
+      toast.style.opacity = '1';
+
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 260);
+      }, 950);
+    }
+
+    function spawnScoreParticles(normX, normY, bigBurst) {
+      const { x: px, y: py, w, h } = toPx(normX, normY);
+      const colors = ['#fbbf24', '#34d399', '#38bdf8', '#f472b6', '#a78bfa', '#ffffff'];
+      const count = bigBurst ? 60 : 28;
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 2.0 + Math.random() * (bigBurst ? 6.2 : 3.8);
+        state.particles.push({
+          x: px,
+          y: py,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2.0,
+          size: 4.5 + Math.random() * 5.5,
+          color: colors[i % colors.length],
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.24,
+          life: 1.0,
+          decay: 0.015 + Math.random() * 0.012,
+          shape: i % 3 === 0 ? 'star' : 'rect'
+        });
+      }
+
+      for (let j = 0; j < 10; j++) {
+        state.particles.push({
+          x: w * (0.72 + Math.random() * 0.2),
+          y: h * 0.05,
+          vx: (Math.random() - 0.5) * 3.5,
+          vy: 1.2 + Math.random() * 2.5,
+          size: 4 + Math.random() * 4,
+          color: colors[j % colors.length],
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.2,
+          life: 1.0,
+          decay: 0.018 + Math.random() * 0.01,
+          shape: 'rect'
+        });
+      }
+    }
+
+    function evaluateQuizDrop(player) {
+      const dist = Math.hypot(player.x - state.quiz.targetX, player.y - state.quiz.targetY);
+      if (dist <= 0.13) {
+        dismissTryAgain();
+        const prevScore = state.quiz.score;
+        const newScore = prevScore + 1;
+        state.quiz.score = newScore;
+        state.quiz.answered = true;
+        player.targetX = state.quiz.targetX;
+        player.targetY = state.quiz.targetY;
+
+        animateHudScoreIncrease(prevScore, newScore);
+        updateDashboardMedalAndMaster();
+
+        const reachedMilestone = MEDAL_MILESTONES.find(
+          m => prevScore < m && newScore >= m && !state.quiz.celebratedMilestones.includes(m)
+        );
+
+        if (reachedMilestone) {
+          state.quiz.celebratedMilestones.push(reachedMilestone);
+          spawnScoreParticles(state.quiz.targetX, state.quiz.targetY, true);
+          showMedalSplash(reachedMilestone);
+        } else {
+          spawnScoreParticles(state.quiz.targetX, state.quiz.targetY, false);
+          showNonBlockingPointToast(newScore);
+          setTimeout(() => {
+            if (state.gameMode === 'quiz' && !state.quiz.splashActive) {
+              nextQuizChallenge();
+            }
+          }, 850);
+        }
+      } else {
+        state.quiz.answered = false;
+        const banner = document.getElementById('tryAgainBanner');
+        document.getElementById('tryAgainHint').textContent = `Tip for ${player.id}: ${state.quiz.hintText}`;
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function getPointerPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.quiz.splashActive) return;
+      canvas.setPointerCapture(e.pointerId);
+      const pos = getPointerPos(e);
+
+      if (state.gameMode === 'explore') {
+        const puckPx = toPx(state.puck.x, state.puck.y);
+        const dist = Math.hypot(pos.x - puckPx.x, pos.y - puckPx.y);
+        if (dist <= 44) {
+          state.puck.isDragging = true;
+        } else {
+          const norm = toNorm(pos.x, pos.y);
+          state.puck.x = norm.x;
+          state.puck.y = norm.y;
+          state.puck.isDragging = true;
+          updateTacticalPositions();
+        }
+      } else if (state.gameMode === 'quiz' && !state.quiz.answered) {
+        const activeP = state.players.find(p => p.id === state.quiz.activePlayerId);
+        if (activeP) {
+          const pPx = toPx(activeP.x, activeP.y);
+          const dist = Math.hypot(pos.x - pPx.x, pos.y - pPx.y);
+          if (dist <= 48) {
+            dismissTryAgain();
+            state.quiz.isDraggingPlayer = true;
+          }
+        }
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (state.quiz.splashActive) return;
+      const pos = getPointerPos(e);
+      const norm = toNorm(pos.x, pos.y);
+
+      if (state.gameMode === 'explore' && state.puck.isDragging) {
+        state.puck.x = norm.x;
+        state.puck.y = norm.y;
+        updateTacticalPositions();
+      } else if (state.gameMode === 'quiz' && state.quiz.isDraggingPlayer && !state.quiz.answered) {
+        const activeP = state.players.find(p => p.id === state.quiz.activePlayerId);
+        if (activeP) {
+          activeP.x = norm.x;
+          activeP.y = norm.y;
+          activeP.targetX = norm.x;
+          activeP.targetY = norm.y;
+        }
+      }
+    });
+
+    canvas.addEventListener('pointerup', () => {
+      if (state.puck.isDragging) {
+        state.puck.isDragging = false;
+      }
+      if (state.quiz.isDraggingPlayer) {
+        state.quiz.isDraggingPlayer = false;
+        const activeP = state.players.find(p => p.id === state.quiz.activePlayerId);
+        if (activeP && !state.quiz.answered && !state.quiz.splashActive) {
+          evaluateQuizDrop(activeP);
+        }
+      }
+    });
+
+    // Clean ice surface: Defense = Blue line top, Goal line bottom; Offense = Goal line top, Blue line bottom
+    function drawRink(w, h) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, h);
+
+      const isOffense = state.zoneMode === 'offense';
+      const blueY = h * toScreenY(0.14);
+      const goalY = h * toScreenY(0.86);
+
+      // Blue Line
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(0, blueY - 4, w, 8);
+
+      // Goal Line
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.04, goalY);
+      ctx.lineTo(w * 0.96, goalY);
+      ctx.stroke();
+
+      // Faceoff Circles & Hash Marks
+      const circleY = h * toScreenY(0.64);
+      const circleR = Math.min(w, h) * 0.15;
+      [0.26, 0.74].forEach(cxNorm => {
+        const cx = w * cxNorm;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, circleY, circleR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx, circleY, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(cx - circleR - 6, circleY - 8);
+        ctx.lineTo(cx - circleR + 2, circleY - 8);
+        ctx.moveTo(cx - circleR - 6, circleY + 8);
+        ctx.lineTo(cx - circleR + 2, circleY + 8);
+        ctx.moveTo(cx + circleR - 2, circleY - 8);
+        ctx.lineTo(cx + circleR + 6, circleY - 8);
+        ctx.moveTo(cx + circleR - 2, circleY + 8);
+        ctx.lineTo(cx + circleR + 6, circleY + 8);
+        ctx.stroke();
+      });
+
+      // Goal Crease & Goal Net (Flips to top in Offense mode, bottom in Defense mode)
+      const creaseR = Math.min(w, h) * 0.085;
+      const netW = creaseR * 1.35;
+      const netH = creaseR * 0.65;
+
+      if (!isOffense) {
+        // Defense: crease extends upward from goal line, net extends downward behind goal line
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, goalY, creaseR, Math.PI, 0, false);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(w * 0.5 - netW / 2, goalY, netW, netH, [0, 0, 8, 8]);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Offense: crease extends downward from goal line, net extends upward behind goal line
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, goalY, creaseR, 0, Math.PI, false);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(w * 0.5 - netW / 2, goalY - netH, netW, netH, [8, 8, 0, 0]);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Rink Boards
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.roundRect(3, 3, w - 6, h - 6, isOffense ? [48, 48, 12, 12] : [12, 12, 48, 48]);
+      ctx.stroke();
+    }
+
+    function drawCoverageZones(w, h) {
+      if (!state.showZones) return;
+      const minDim = Math.min(w, h);
+
+      state.players.forEach(p => {
+        if (state.gameMode === 'quiz' && p.id === state.quiz.activePlayerId && !state.quiz.answered) return;
+        const pos = toPx(p.x, p.y);
+        const r = p.zoneRadius * minDim;
+
+        ctx.save();
+        ctx.fillStyle = p.zoneColor;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function drawQuizTarget() {
+      if (state.gameMode !== 'quiz' || !state.quiz.activePlayerId) return;
+      // Remove helper ring at score 10+ (Master Mode)
+      if (isMasterQuizMode() && !state.quiz.answered) return;
+
+      const tPos = toPx(state.quiz.targetX, state.quiz.targetY);
+      const pulse = Math.sin(state.pulsePhase) * 4;
+
+      ctx.save();
+      if (!state.quiz.answered) {
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(tPos.x, tPos.y, 26 + pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#d97706';
+        ctx.font = 'bold 16px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', tPos.x, tPos.y);
+      } else {
+        ctx.strokeStyle = '#10b981';
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(tPos.x, tPos.y, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      if (!state.particles.length) return;
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.14;
+        pt.vx *= 0.985;
+        pt.rotation += pt.vRot;
+        pt.life -= pt.decay;
+
+        if (pt.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.rotation);
+        ctx.fillStyle = pt.color;
+
+        if (pt.shape === 'star') {
+          ctx.beginPath();
+          for (let s = 0; s < 5; s++) {
+            const outerAngle = (s * Math.PI * 2) / 5 - Math.PI / 2;
+            const innerAngle = outerAngle + Math.PI / 5;
+            const ox = Math.cos(outerAngle) * pt.size;
+            const oy = Math.sin(outerAngle) * pt.size;
+            const ix = Math.cos(innerAngle) * (pt.size * 0.45);
+            const iy = Math.sin(innerAngle) * (pt.size * 0.45);
+            if (s === 0) ctx.moveTo(ox, oy);
+            else ctx.lineTo(ox, oy);
+            ctx.lineTo(ix, iy);
+          }
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillRect(-pt.size / 2, -pt.size / 3, pt.size, pt.size * 0.66);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawPlayers(w, h) {
+      const playerR = Math.max(16, Math.min(w, h) * 0.042);
+
+      state.players.forEach(p => {
+        const pos = toPx(p.x, p.y);
+        const isQuizzed = state.gameMode === 'quiz' && p.id === state.quiz.activePlayerId;
+
+        ctx.save();
+
+        if (isQuizzed && !state.quiz.answered) {
+          const glow = Math.sin(state.pulsePhase * 1.5) * 4;
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, playerR + 6 + glow, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y + 3, playerR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isQuizzed ? '#f59e0b' : p.color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, playerR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isQuizzed ? '#0f172a' : '#ffffff';
+        ctx.font = `700 ${Math.round(playerR * 0.78)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.id, pos.x, pos.y + 0.5);
+
+        ctx.restore();
+      });
+    }
+
+    function drawPuck(w, h) {
+      const pos = toPx(state.puck.x, state.puck.y);
+      const r = Math.max(10, Math.min(w, h) * 0.025);
+      const pulse = Math.sin(state.pulsePhase) * 3;
+
+      ctx.save();
+
+      if (state.gameMode === 'explore') {
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.55)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, r + 6 + pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y + 2, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#090d16';
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(pos.x - r * 0.25, pos.y - r * 0.25, r * 0.35, r * 0.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function animate() {
+      state.pulsePhase += 0.08;
+
+      const lerpSpeed = 0.11;
+      state.players.forEach(p => {
+        if (state.gameMode === 'quiz' && p.id === state.quiz.activePlayerId && state.quiz.isDraggingPlayer) {
+          return;
+        }
+        p.x += (p.targetX - p.x) * lerpSpeed;
+        p.y += (p.targetY - p.y) * lerpSpeed;
+      });
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+
+      ctx.clearRect(0, 0, w, h);
+      drawRink(w, h);
+      drawCoverageZones(w, h);
+      drawQuizTarget();
+      drawPlayers(w, h);
+      drawPuck(w, h);
+      drawParticles();
+
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      initPlayers();
+      animate();
+    };
+  </script>
+</body>
+</html>
